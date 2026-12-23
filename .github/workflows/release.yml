@@ -35,7 +35,7 @@ jobs:
         run: sha256sum -c "xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz.sha256"
 
       - name: Publish GitHub Release
-        uses: softprops/action-github-release@v2
+        uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz
