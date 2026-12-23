@@ -1,0 +1,43 @@
+name: Release Rules Pack
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Package rules pack
+        run: |
+          chmod +x scripts/package-rules-pack.sh
+          ./scripts/package-rules-pack.sh \
+            --version "${{ steps.meta.outputs.version }}" \
+            --min-xzhi-version "0.2.0" \
+            --out ./dist
+
+      - name: Verify checksum
+        working-directory: ./dist
+        run: sha256sum -c "xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz.sha256"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-github-release@v2
+        with:
+          files: |
+            dist/xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz
+            dist/xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz.sha256
+          generate_release_notes: true
