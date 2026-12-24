@@ -26,7 +26,7 @@ xzhi-rules/
 
 ## 安全与治理约定
 
-- **确定性资产放本仓，动态经验放 `受控知识平台`**：PMD / Formatter / ArchUnit / `AGENTS.md` / Skills / MCP 清单全部走 Git PR 评审与版本锁定；`受控知识平台` 仅通过只读 MCP 提供经验线索与指针，不作为规则或配置权威源。
+- **确定性资产放本仓，动态经验放受控知识平台**：PMD / Formatter / ArchUnit / `AGENTS.md` / Skills / MCP 清单全部走 Git PR 评审与版本锁定；受控知识平台仅通过只读 MCP 提供经验线索与指针，不作为规则或配置权威源。
 - **严禁提交明文密钥/Token**：`mcp/catalog.json` 仅允许 `${ENV_VAR}` 占位符与受控端点模板。
 - **平滑替换**：新增规则默认 `warn`；`Formatter XML` 变更默认仅针对新增/改动 `.java`；修改 `ArchUnit` 的 `rule_id` 或匹配语义时必须显式迁移基线分片。
 - **CI 锁定具体版本与摘要**：受保护 CI 必须固定具体 `rules_version`；开发机通过 `xzhi rules`（原子软链 `/opt/xzhi/rules/current`）跟进并支持秒级回滚。
