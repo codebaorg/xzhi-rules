@@ -20,6 +20,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
+          VERSION="${VERSION%%-rc.*}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Package rules pack
@@ -41,3 +42,5 @@ jobs:
             dist/xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz
             dist/xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz.sha256
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-rc.') }}
+          make_latest: ${{ !contains(github.ref_name, '-rc.') }}

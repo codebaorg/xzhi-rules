@@ -35,8 +35,8 @@ xzhi-rules/
 
 ```sh
 ./scripts/package-rules-pack.sh \
-  --version 2026.12.1 \
-  --min-xzhi-version 0.2.0 \
+  --version 2026.12.2 \
+  --min-xzhi-version 0.4.0 \
   --out ./dist
 ```
 
@@ -47,3 +47,15 @@ xzhi-rules/
 ## 自动发版
 
 推送版本标签（如 `git tag v2026.12.1 && git push origin v2026.12.1`）后，GitHub Actions 会自动调用 `scripts/package-rules-pack.sh` 并发布到 GitHub Releases。若内网无法直连 GitHub，将 Release 产物单向镜像至内网制品库（Nexus/Artifactory）即可。
+
+## Repository bindings (requires xzhi 0.4.0)
+
+`archunit/binding-policy.json` declares exact package prefixes that may bind to
+repository-confirmed base/domain/service/infra roles. The runner preserves static
+forbidden dependencies and policy switches; repository bindings cannot replace
+policy or disable checks. `gitleaks/default.toml` extends the bundled scanner's
+default detection rules; `gitleaks/approved.ignore` starts without suppressions.
+
+A candidate tag such as `v2026.12.2-rc.1` carries final-version `2026.12.2` asset
+filenames and manifest version, allowing promotion of identical policy bytes.
+Old clients are refused by `min_xzhi_version: 0.4.0`.
