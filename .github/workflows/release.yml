@@ -27,7 +27,7 @@ jobs:
           chmod +x scripts/package-rules-pack.sh
           ./scripts/package-rules-pack.sh \
             --version "${{ steps.meta.outputs.version }}" \
-            --min-xzhi-version "0.2.0" \
+            --min-xzhi-version "0.4.0" \
             --out ./dist
 
       - name: Verify checksum

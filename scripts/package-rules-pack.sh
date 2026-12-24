@@ -2,7 +2,7 @@
 set -eu
 
 VERSION=""
-MIN_XZHI_VERSION="0.2.0"
+MIN_XZHI_VERSION="0.4.0"
 OUT_DIR=""
 
 usage() {
@@ -98,7 +98,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 repo_root, stage_dir, version, min_xzhi_version = sys.argv[1:5]
-include_dirs = ["pmd", "spotless", "archunit", "sync", "skills", "mcp"]
+include_dirs = ["pmd", "spotless", "archunit", "gitleaks", "sync", "skills", "mcp"]
 files = []
 
 for rel_dir in include_dirs:
