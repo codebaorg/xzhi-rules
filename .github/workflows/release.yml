@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-rules
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -35,7 +40,92 @@ jobs:
         working-directory: ./dist
         run: sha256sum -c "xzhi-rules-${{ steps.meta.outputs.version }}.tar.gz.sha256"
 
+      - name: Guard immutable rules_version against content collision
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          ARCHIVE="dist/xzhi-rules-${VERSION}.tar.gz"
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+          NEW_SHA="$(python3 -c 'import hashlib,sys,tarfile
+          with tarfile.open(sys.argv[1],"r:gz") as tf:
+              d=tf.extractfile(f"xzhi-rules-{sys.argv[2]}/rules-manifest.json").read()
+          print(hashlib.sha256(d).hexdigest())' "$ARCHIVE" "$VERSION")"
+          META="${WORK}/releases.jsonl"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq ".[] | select(.tag_name==\"v${VERSION}\" or (.tag_name | startswith(\"v${VERSION}-rc.\"))) | {tag_name, draft, assets: [.assets[].name]}" > "$META"
+          SKIP_UPLOAD=false
+          PENDING_SHA=""
+          while IFS= read -r row; do
+            [[ -z "$row" ]] && continue
+            IFS=$'\t' read -r tag is_draft has_tar has_sha < <(python3 -c 'import json,sys
+          d=json.loads(sys.argv[1]); assets=d.get("assets") or []
+          tar=f"xzhi-rules-{sys.argv[2]}.tar.gz"
+          print(d["tag_name"], "true" if d.get("draft") else "false", "true" if tar in assets else "false", "true" if (tar+".sha256") in assets else "false", sep="\t")' "$row" "$VERSION")
+            if [[ "$has_tar" == "false" ]]; then
+              if [[ "$is_draft" == "true" ]]; then
+                # Draft without archive has not exposed immutable rules yet; resume same-tag and ignore empty RC drafts.
+                continue
+              fi
+              echo "error: published release ${tag} is missing xzhi-rules-${VERSION}.tar.gz" >&2
+              exit 1
+            fi
+            TMP="${WORK}/tag"
+            rm -rf "$TMP"
+            mkdir -p "$TMP"
+            if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "xzhi-rules-${VERSION}.tar.gz" --dir "$TMP"; then
+              echo "error: failed to download existing release ${tag} for rules_version collision check" >&2
+              exit 1
+            fi
+            OLD_SHA="$(python3 -c 'import hashlib,sys,tarfile
+          with tarfile.open(sys.argv[1],"r:gz") as tf:
+              d=tf.extractfile(f"xzhi-rules-{sys.argv[2]}/rules-manifest.json").read()
+          print(hashlib.sha256(d).hexdigest())' "$TMP/xzhi-rules-${VERSION}.tar.gz" "$VERSION")"
+            if [[ "$OLD_SHA" != "$NEW_SHA" ]]; then
+              echo "error: rules_version ${VERSION} already published in ${tag} with manifest SHA ${OLD_SHA}, new SHA is ${NEW_SHA}; bump revision version instead of reusing ${VERSION}" >&2
+              exit 2
+            fi
+            if [[ "$tag" == "$GITHUB_REF_NAME" ]]; then
+              if [[ "$is_draft" == "true" ]]; then
+                # Interrupted draft has not been promoted or pinned yet; let release action finish publishing it.
+                SKIP_UPLOAD=false
+              elif [[ "$has_sha" == "true" ]]; then
+                if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "xzhi-rules-${VERSION}.tar.gz.sha256" --dir "$TMP"; then
+                  echo "error: failed to download checksum asset for existing release ${tag}" >&2
+                  exit 1
+                fi
+                if ! python3 -c 'import hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); name=sys.argv[2]
+          got=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          want=(p/(name+".sha256")).read_bytes()
+          raise SystemExit(0 if want==f"{got}  {name}\n".encode("utf-8") else 2)' "$TMP" "xzhi-rules-${VERSION}.tar.gz"; then
+                  echo "error: existing release ${tag} checksum file does not match its published archive" >&2
+                  exit 2
+                fi
+                SKIP_UPLOAD=true
+              else
+                PENDING_SHA="${WORK}/xzhi-rules-${VERSION}.tar.gz.sha256"
+                python3 -c 'import hashlib,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); name=sys.argv[2]; out=pathlib.Path(sys.argv[3])
+          got=hashlib.sha256((p/name).read_bytes()).hexdigest()
+          out.write_bytes(f"{got}  {name}\n".encode("utf-8"))' "$TMP" "xzhi-rules-${VERSION}.tar.gz" "$PENDING_SHA"
+                SKIP_UPLOAD=true
+              fi
+            fi
+          done < "$META"
+          # Upload missing checksum only after every matching tag has passed collision verification.
+          if [[ -n "$PENDING_SHA" ]]; then
+            if ! gh release upload "$GITHUB_REF_NAME" "$PENDING_SHA" --repo "$GITHUB_REPOSITORY"; then
+              echo "error: failed to upload missing checksum asset for existing release ${GITHUB_REF_NAME}" >&2
+              exit 1
+            fi
+          fi
+          echo "skip_upload=${SKIP_UPLOAD}" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
+        if: steps.guard.outputs.skip_upload != 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: |
