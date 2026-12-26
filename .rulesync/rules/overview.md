@@ -1,5 +1,9 @@
-<!-- xzhi-rules:enterprise-default -->
-## Engineering Conventions (Managed by `xzhi sync`)
+---
+root: true
+targets: ["*"]
+description: "Shared enterprise engineering rules"
+---
+## Engineering Conventions (Managed by `xzhi sync` / `rulesync`)
 
 - **Zero governance intrusion**: Do not add governance plugins or dependencies (`spotless`, `pmd`, `archunit`, `enforcer`) to business `pom.xml`.
 - **Verification before done**: Run targeted checks and tests before finishing; treat `UNCOVERED` and `ERROR` honestly (never claim pass when a check was skipped or missing tools).

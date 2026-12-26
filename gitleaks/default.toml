@@ -1,0 +1,3 @@
+# Keep upstream detection rules enabled. Repository suppressions are not loaded.
+[extend]
+useDefault = true
