@@ -1,0 +1,28 @@
+{
+  "targets": {
+    "claudecode": {
+      "rules": true,
+      "mcp": true,
+      "skills": true,
+      "hooks": false,
+      "permissions": false
+    },
+    "codexcli": {
+      "rules": true,
+      "mcp": true,
+      "skills": true,
+      "hooks": false,
+      "permissions": false
+    },
+    "antigravity-cli": {
+      "rules": true,
+      "mcp": true,
+      "skills": true,
+      "hooks": false,
+      "permissions": false
+    }
+  },
+  "preserveUnmanagedRuleContent": true,
+  "preserveUnownedSkills": true,
+  "preserveUnownedMcpServers": true
+}
